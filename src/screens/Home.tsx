@@ -4,7 +4,7 @@ import { Panel, Screen } from '../components/ui';
 import { makeScheduler } from '../lib/fsrs';
 import { dueCards, newCards, weakCards, type QueueInput } from '../lib/queue';
 import { go } from '../lib/router';
-import { masteryMap, streak } from '../lib/stats';
+import { lastReviewLabel, masteryMap, streak } from '../lib/stats';
 import type { AppData } from '../lib/useData';
 
 function ModeButton({ title, sub, badge, onClick, testid, primary }: { title: string; sub: string; badge?: number | string; onClick: () => void; testid: string; primary?: boolean }) {
@@ -34,6 +34,10 @@ export default function Home({ data }: { data: AppData }) {
   const s = streak(data.reviews);
   const mastery = masteryMap(data.cards, data.states, f);
   const oggi = data.reviews.filter((r) => r.ts >= new Date().setHours(0, 0, 0, 0)).length;
+  const totale = data.reviews.length;
+  const ultima = data.reviews.reduce((m, r) => Math.max(m, r.ts), 0);
+  const installata =
+    window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
   return (
     <Screen title="AnatoQuiz" right={<span className="rounded-full bg-surface2 px-3 py-1 text-sm font-semibold" title="Giorni consecutivi">🔥 {s} {s === 1 ? 'giorno' : 'giorni'}</span>}>
@@ -42,6 +46,13 @@ export default function Home({ data }: { data: AppData }) {
         <Panel className="p-3"><div className="text-2xl font-bold">{nuove}</div><div className="text-xs text-muted">nuove oggi</div></Panel>
         <Panel className="p-3"><div className="text-2xl font-bold">{oggi}</div><div className="text-xs text-muted">risposte oggi</div></Panel>
       </div>
+      <p className="-mt-2 mb-4 text-center text-xs text-muted" data-testid="risposte-salvate">
+        {totale === 0
+          ? 'Nessuna risposta salvata finora'
+          : `${totale} ${totale === 1 ? 'risposta salvata' : 'risposte salvate'} · ultima ${lastReviewLabel(ultima)}`}
+        {' · '}
+        {installata ? 'app dalla Home' : 'nel browser'}
+      </p>
       <div className="flex flex-col gap-2.5">
         <ModeButton primary testid="mode-giorno" title="Ripasso del giorno" sub={`${due} in scadenza + ${nuove} nuove`} badge={due + nuove} onClick={() => go('/sessione', { mode: 'giorno' })} />
         <ModeButton testid="mode-flash" title="Flash 5 minuti" sub="Tempo fisso: scadute, poi le più deboli" badge="5′" onClick={() => go('/sessione', { mode: 'flash' })} />

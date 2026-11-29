@@ -107,3 +107,16 @@ export function masteryMap(cards: CardT[], states: Map<string, StateRow>, f: FSR
     };
   });
 }
+
+/** Descrive quando è stata data l'ultima risposta: "oggi alle 14:32", "ieri alle 9:05", "12 nov alle 18:00". */
+export function lastReviewLabel(ts: number, now = new Date()): string {
+  const d = new Date(ts);
+  const ora = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const giorno = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((giorno(now) - giorno(d)) / 86_400_000);
+  if (diff === 0) return `oggi alle ${ora}`;
+  if (diff === 1) return `ieri alle ${ora}`;
+  const mesi = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+  const anno = d.getFullYear() !== now.getFullYear() ? ` ${d.getFullYear()}` : '';
+  return `${d.getDate()} ${mesi[d.getMonth()]}${anno} alle ${ora}`;
+}
