@@ -35,7 +35,7 @@ export interface ModeInfo {
 
 export const MODES: Record<ModeId, ModeInfo> = {
   giorno: { id: 'giorno', nome: 'Ripasso del giorno', descrizione: 'Card in scadenza + nuove', schedula: true },
-  flash: { id: 'flash', nome: 'Flash 5 minuti', descrizione: 'Scadute, poi le più deboli', schedula: true, durata: 300 },
+  flash: { id: 'flash', nome: 'Flash 5 minuti', descrizione: 'Scadute, da ripassare e nuove', schedula: true, durata: 300 },
   presala: { id: 'presala', nome: 'Pre-sala', descrizione: 'Card di un intervento', schedula: true },
   esplora: { id: 'esplora', nome: 'Esplora per distretto', descrizione: 'Libera, non modifica la programmazione', schedula: false },
   deboli: { id: 'deboli', nome: 'Punti deboli', descrizione: 'Molti errori o richiamo basso', schedula: true },
@@ -76,12 +76,31 @@ export function newIntroducedToday(input: QueueInput): number {
   return n;
 }
 
+/** Seme che cambia ogni giorno: l'ordine delle nuove resta lo stesso per tutta la giornata. */
+const daySeed = (d: Date) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+
+/**
+ * Nuove card del giorno: prima il livello più basso, ma alternando i distretti
+ * (una card per distretto a turno) e mescolando ogni giorno, così non si parte sempre dal collo.
+ */
 export function newCards(input: QueueInput): CardT[] {
   const remaining = Math.max(0, input.newPerDay - newIntroducedToday(input));
-  return eligible(input)
-    .filter((c) => !input.states.has(c.id))
-    .sort((a, b) => a.livello - b.livello)
-    .slice(0, remaining);
+  if (remaining === 0) return [];
+  const unseen = eligible(input).filter((c) => !input.states.has(c.id));
+  const seed = daySeed(input.now);
+  const out: CardT[] = [];
+  const livelli = [...new Set(unseen.map((c) => c.livello))].sort((a, b) => a - b);
+  for (const liv of livelli) {
+    const byDistretto = new Map<string, CardT[]>();
+    for (const c of shuffle(unseen.filter((x) => x.livello === liv), seed + liv)) {
+      byDistretto.set(c.distretto, [...(byDistretto.get(c.distretto) ?? []), c]);
+    }
+    const gruppi = shuffle([...byDistretto.values()], seed);
+    for (let round = 0; gruppi.some((g) => g.length > round); round++)
+      for (const g of gruppi) if (g[round]) out.push(g[round]);
+    if (out.length >= remaining) break;
+  }
+  return out.slice(0, remaining);
 }
 
 export interface CardStats {
@@ -135,16 +154,19 @@ export function buildQueue(mode: ModeId, input: QueueInput, opts: ModeOptions = 
     case 'giorno':
       return interleave(dueCards(input), newCards(input));
     case 'flash': {
-      const due = dueCards(input, input.now).sort(
-        (a, b) => retrievability(input.f, input.states.get(a.id), input.now) - retrievability(input.f, input.states.get(b.id), input.now),
-      );
-      const ids = new Set(due.map((c) => c.id));
-      const weakest = eligible(input)
-        .filter((c) => input.states.has(c.id) && !ids.has(c.id))
-        .sort(
-          (a, b) => retrievability(input.f, input.states.get(a.id), input.now) - retrievability(input.f, input.states.get(b.id), input.now),
-        );
-      return [...due, ...weakest];
+      const R = (c: CardT) => retrievability(input.f, input.states.get(c.id), input.now);
+      const due = dueCards(input, input.now).sort((a, b) => R(a) - R(b));
+      const used = new Set(due.map((c) => c.id));
+      // card già viste ma non ripassate oggi, dalla più dimenticata
+      const t0 = startOfDay(input.now).getTime();
+      const vistaOggi = new Set(input.reviews.filter((r) => r.ts >= t0).map((r) => r.cardId));
+      const known = eligible(input).filter((c) => input.states.has(c.id) && !used.has(c.id));
+      const daRipassare = known.filter((c) => !vistaOggi.has(c.id)).sort((a, b) => R(a) - R(b));
+      // poi le nuove (nel limite del giorno), alternate alle già viste
+      const resto = interleave(daRipassare, newCards(input));
+      // in fondo, solo se avanza tempo, quelle già fatte oggi
+      const giaFatte = known.filter((c) => vistaOggi.has(c.id)).sort((a, b) => R(a) - R(b));
+      return [...due, ...resto, ...giaFatte];
     }
     case 'presala': {
       const sel = eligible(input).filter((c) => opts.intervento && c.interventi.includes(opts.intervento));

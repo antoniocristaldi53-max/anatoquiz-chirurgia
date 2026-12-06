@@ -122,7 +122,7 @@ export default function Session({ params }: { params: URLSearchParams }) {
       <Screen title={titolo} back="/" nav={false}>
         <Empty>
           {mode === 'giorno' && 'Nessuna card in scadenza e nessuna nuova disponibile oggi. Ottimo lavoro!'}
-          {mode === 'flash' && 'Nessuna card ancora studiata: inizia dal ripasso del giorno.'}
+          {mode === 'flash' && 'Nessuna card disponibile: aumenta le nuove al giorno in Altro o usa Esplora.'}
           {mode === 'deboli' && 'Nessun punto debole al momento.'}
           {(mode === 'presala' || mode === 'esplora') && 'Nessuna card corrisponde alla selezione.'}
         </Empty>

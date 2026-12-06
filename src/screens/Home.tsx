@@ -55,7 +55,7 @@ export default function Home({ data }: { data: AppData }) {
       </p>
       <div className="flex flex-col gap-2.5">
         <ModeButton primary testid="mode-giorno" title="Ripasso del giorno" sub={`${due} in scadenza + ${nuove} nuove`} badge={due + nuove} onClick={() => go('/sessione', { mode: 'giorno' })} />
-        <ModeButton testid="mode-flash" title="Flash 5 minuti" sub="Tempo fisso: scadute, poi le più deboli" badge="5′" onClick={() => go('/sessione', { mode: 'flash' })} />
+        <ModeButton testid="mode-flash" title="Flash 5 minuti" sub="Tempo fisso: scadute, da ripassare e nuove" badge="5′" onClick={() => go('/sessione', { mode: 'flash' })} />
         <ModeButton testid="mode-presala" title="Pre-sala" sub="Scegli l'intervento, ripassa le strutture a rischio" onClick={() => go('/presala')} />
         <ModeButton testid="mode-deboli" title="Punti deboli" sub="Molti errori o richiamo basso" badge={deboli} onClick={() => go('/sessione', { mode: 'deboli' })} />
         <ModeButton testid="mode-esplora" title="Esplora per distretto" sub="Libera, non cambia la programmazione" onClick={() => go('/esplora')} />

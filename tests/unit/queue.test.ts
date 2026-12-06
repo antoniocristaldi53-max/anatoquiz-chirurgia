@@ -41,6 +41,26 @@ describe('code di studio', () => {
     expect(q.filter((c) => !states.has(c.id))).toHaveLength(1);
   });
 
+  it('nuove: alterna i distretti invece di partire sempre dallo stesso', () => {
+    const distretti = ['collo', 'parete', 'esofago', 'stomaco', 'fegato'] as const;
+    const cards = distretti.flatMap((d) => Array.from({ length: 6 }, (_, i) => CardSchema.parse(mcq(`${d}-${i}`, { distretto: d, interventi: [] }))));
+    const q = buildQueue('giorno', input({ cards, newPerDay: 5 }));
+    expect(new Set(q.map((c) => c.distretto)).size).toBe(5);
+  });
+
+  it('flash: dopo le scadute propone card non ancora fatte oggi e nuove, non sempre le stesse', () => {
+    const states = new Map<string, StateRow>();
+    const reviews: QueueInput['reviews'] = [];
+    for (let i = 0; i < 5; i++) {
+      states.set(`n-${i}`, applyRating(f, `n-${i}`, undefined, 4, new Date(+now - 3600_000)));
+      reviews.push({ cardId: `n-${i}`, distretto: 'vie-biliari', ts: +now - 3600_000, rating: 3, correct: true, ms: 1, mode: 'flash' });
+    }
+    const q = buildQueue('flash', input({ states, reviews, newPerDay: 10 })).map((c) => c.id);
+    // le 5 già fatte oggi finiscono in fondo, prima arrivano le nuove
+    expect(q.slice(0, 5).some((id) => states.has(id))).toBe(false);
+    expect(q.slice(-5).sort()).toEqual(['n-0', 'n-1', 'n-2', 'n-3', 'n-4']);
+  });
+
   it('esplora filtra per distretto; card non verificate escludibili', () => {
     expect(buildQueue('esplora', input(), { distretto: 'collo' }).map((c) => c.id)).toEqual(['c-0003']);
     expect(buildQueue('esplora', input({ includeUnverified: false }))).toHaveLength(0);
